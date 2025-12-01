@@ -267,17 +267,9 @@ GURL WootzOfflinePageService::CanonicalizeUrlForOfflinePage(const GURL& url) {
             << " -> is_search_page: " << (is_search_page ? "YES" : "NO");
   
   GURL::Replacements replacements;
-  
-  // if (is_search_page) {
-  //   // Keep query parameters for search pages - different searches are different pages
-  //   // Only strip fragment/anchor
-  //   replacements.ClearRef();
-  // } else {
-    // Strip query parameters AND fragment for non-search pages
-    // Example: /home?trk=a#section and /home?trk=b#other -> /home (same page)
-    replacements.ClearQuery();
-    replacements.ClearRef();
-  // }
+
+  replacements.ClearQuery();
+  replacements.ClearRef();
   
   GURL canonical = url.ReplaceComponents(replacements);
   
@@ -285,12 +277,12 @@ GURL WootzOfflinePageService::CanonicalizeUrlForOfflinePage(const GURL& url) {
   // This ensures consistent hashing whether URL has query params or not
   // Example: /home and /home?trk=a both become /home (no slash)
   // Example: /jobs/ and /jobs/?trk=a both become /jobs/ (with slash)
-  std::string canonical_path = canonical.path();
+  // std::string canonical_path = canonical.path();
   
   // Don't modify if path is empty, is root (/), or already ends with slash
   // Don't add slash if path looks like a file (has extension)
-  bool looks_like_file = (canonical_path.find_last_of('.') != std::string::npos &&
-                          canonical_path.find_last_of('.') > canonical_path.find_last_of('/'));
+  // bool looks_like_file = (canonical_path.find_last_of('.') != std::string::npos &&
+  //                         canonical_path.find_last_of('.') > canonical_path.find_last_of('/'));
   
   // For consistency: if path doesn't end with / and is not a file, DON'T add slash
   // This matches most saved URLs which typically don't have trailing slashes

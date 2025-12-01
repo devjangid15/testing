@@ -65,11 +65,11 @@ WootzOfflinePageThrottle::CheckForOfflinePage() {
   Profile* profile = Profile::FromBrowserContext(
       navigation_handle()->GetWebContents()->GetBrowserContext());
   
-  // if (!profile->GetPrefs()->GetBoolean(
-  //         wootz_offline_pages::prefs::kAutoOpenOfflinePages)) {
-  //   LOG(INFO) << "Kartik: Auto-open offline pages disabled, proceeding with online navigation";
-  //   return content::NavigationThrottle::PROCEED;
-  // }
+  if (!profile->GetPrefs()->GetBoolean(
+          wootz_offline_pages::prefs::kAutoOpenOfflinePages)) {
+    LOG(INFO) << "Kartik: Auto-open offline pages disabled, proceeding with online navigation";
+    return content::NavigationThrottle::PROCEED;
+  }
   
   WootzOfflinePageService* service =
       WootzOfflinePageServiceFactory::GetForProfile(profile);
@@ -96,35 +96,14 @@ WootzOfflinePageThrottle::CheckForOfflinePage() {
     return content::NavigationThrottle::ThrottleCheckResult(
         content::NavigationThrottle::CANCEL);
   }
-
-  // NOT FOUND - Check if this is a LinkedIn search page
-  std::string host = url.host();
-  std::string path = url.path();
-  bool is_linkedin = (host.find("linkedin.com") != std::string::npos);
-  bool is_search_page = (path.find("/search") != std::string::npos);
   
   base::FilePath fallback_page_path;
   std::string page_type;
   
-  // if (is_linkedin && is_search_page) {
-  //   // For LinkedIn search pages, use the "no result found" page
-  //   fallback_page_path = service->GetNoResultFoundPagePath();
-  //   page_type = "no result found";
-  //   LOG(INFO) << "Kartik: LinkedIn search page not found: " << url.spec() 
-  //             << " - loading no result found page";
-  //   if(!base::PathExists(fallback_page_path)){
-  //     LOG(ERROR) << "Kartik: No fallback page found for LinkedIn search page";
-  //     fallback_page_path = service->Get404PagePath();
-  //     page_type = "404";
-  //     LOG(INFO) << "Kartik: No fallback page found for LinkedIn search page, loading 404 page";
-  //   }
-  // } else {
-  //   // For other pages, use the standard 404 page
   fallback_page_path = service->Get404PagePath();
   page_type = "404";
   LOG(INFO) << "Kartik: No offline page for " << url.spec() 
             << " - loading 404 page";
-  // }
   
   if (!fallback_page_path.empty() && base::PathExists(fallback_page_path)) {
     std::string content_uri = "content://org.chromium.chrome.wootz_offline_pages" + 

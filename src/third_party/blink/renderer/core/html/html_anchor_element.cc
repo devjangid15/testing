@@ -789,7 +789,7 @@ Node::InsertionNotificationRequest HTMLAnchorElement::InsertedInto(
   }
 
   if (isConnected() && IsLink()) {
-    LOG(INFO) << "AMIT InsertedInto DidAddAnchorElementDynamically";
+    // LOG(INFO) << "AMIT InsertedInto DidAddAnchorElementDynamically";
     GetDocument().DidAddAnchorElementDynamically(this);
     static const bool speculative_service_worker_warm_up_enabled =
         base::FeatureList::IsEnabled(features::kSpeculativeServiceWorkerWarmUp);
