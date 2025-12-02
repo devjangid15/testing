@@ -49,38 +49,38 @@ std::string FindHeader(const std::string& headers, const std::string& name) {
 // static
 bool WootzMHTMLToHTMLConverter::Convert(const base::FilePath& mhtml_path,
                                         const base::FilePath& html_path) {
-  LOG(INFO) << "Kartik: Converting MHTML to HTML: " << mhtml_path.value();
+  LOG(INFO) << " Converting MHTML to HTML: " << mhtml_path.value();
   
   // Read MHTML file
   std::string mhtml_content;
   if (!base::ReadFileToString(mhtml_path, &mhtml_content)) {
-    LOG(ERROR) << "Kartik: Failed to read MHTML file: " << mhtml_path.value();
+    LOG(ERROR) << " Failed to read MHTML file: " << mhtml_path.value();
     return false;
   }
   
   // Parse MHTML parts
   std::vector<MHTMLPart> parts = ParseMHTML(mhtml_content);
   if (parts.empty()) {
-    LOG(ERROR) << "Kartik: Failed to parse MHTML, no parts found";
+    LOG(ERROR) << " Failed to parse MHTML, no parts found";
     return false;
   }
   
-  // LOG(INFO) << "Kartik: Parsed " << parts.size() << " MHTML parts";
+  // LOG(INFO) << " Parsed " << parts.size() << " MHTML parts";
   
   // Build single HTML file
   std::string html = BuildHTML(parts);
   if (html.empty()) {
-    LOG(ERROR) << "Kartik: Failed to build HTML from MHTML parts";
+    LOG(ERROR) << " Failed to build HTML from MHTML parts";
     return false;
   }
   
   // Write HTML file TEMPORARILY (will be deleted after merging into flow file)
   if (!base::WriteFile(html_path, html)) {
-    LOG(ERROR) << "Kartik: Failed to write temporary HTML file: " << html_path.value();
+    LOG(ERROR) << " Failed to write temporary HTML file: " << html_path.value();
     return false;
   }
   
-  LOG(INFO) << "Kartik: Saved temporary HTML: " << html_path.value()
+  LOG(INFO) << " Saved temporary HTML: " << html_path.value()
             << " (size: " << html.length() << " bytes) - will be merged then deleted";
   return true;
 }
@@ -119,11 +119,11 @@ std::vector<MHTMLPart> WootzMHTMLToHTMLConverter::ParseMHTML(
   // Extract boundary
   std::string boundary = ExtractBoundary(mhtml_content);
   if (boundary.empty()) {
-    LOG(ERROR) << "Kartik: Failed to extract MHTML boundary";
+    LOG(ERROR) << " Failed to extract MHTML boundary";
     return parts;
   }
   
-  LOG(INFO) << "Kartik: MHTML boundary: " << boundary;
+  LOG(INFO) << " MHTML boundary: " << boundary;
   
   // Split by boundary
   size_t pos = 0;
@@ -181,7 +181,7 @@ std::vector<MHTMLPart> WootzMHTMLToHTMLConverter::ParseMHTML(
     
     if (!part.content_type.empty()) {
       parts.push_back(part);
-      // LOG(INFO) << "Kartik: Parsed part - Type: " << part.content_type
+      // LOG(INFO) << " Parsed part - Type: " << part.content_type
       //           << ", Size: " << part.data.length() << " bytes";
     }
     
@@ -244,7 +244,7 @@ std::string WootzMHTMLToHTMLConverter::DecodeBase64(const std::string& encoded) 
   
   std::string decoded;
   if (!base::Base64Decode(cleaned, &decoded)) {
-    LOG(WARNING) << "Kartik: Failed to decode base64, using original";
+    LOG(WARNING) << " Failed to decode base64, using original";
     return encoded;
   }
   
@@ -276,7 +276,7 @@ std::string WootzMHTMLToHTMLConverter::URLToFileName(const std::string& url) {
 
 // static
 void WootzMHTMLToHTMLConverter::RewriteLinks(std::string& html) {
-  LOG(INFO) << "Kartik: Rewriting links in HTML for offline navigation";
+  LOG(INFO) << " Rewriting links in HTML for offline navigation";
   
   size_t pos = 0;
   int rewritten_count = 0;
@@ -323,7 +323,7 @@ void WootzMHTMLToHTMLConverter::RewriteLinks(std::string& html) {
     }
   }
   
-  LOG(INFO) << "Kartik: Rewrote " << rewritten_count << " links for offline navigation";
+  LOG(INFO) << " Rewrote " << rewritten_count << " links for offline navigation";
 }
 
 std::string WootzMHTMLToHTMLConverter::GetURLWithoutQuery(const std::string& url) {
@@ -569,18 +569,18 @@ void WootzMHTMLToHTMLConverter::ReplaceImageURLsWithQueryVariants(
 std::string WootzMHTMLToHTMLConverter::BuildHTML(
     const std::vector<MHTMLPart>& parts) {
   if (parts.empty()) {
-    LOG(ERROR) << "Kartik: No parts to build HTML from";
+    LOG(ERROR) << " No parts to build HTML from";
     return "";
   }
   
   // First part should be HTML
   if (parts[0].content_type.find("text/html") == std::string::npos) {
-    LOG(ERROR) << "Kartik: First part is not HTML: " << parts[0].content_type;
+    LOG(ERROR) << " First part is not HTML: " << parts[0].content_type;
     return "";
   }
   
   std::string html = parts[0].data;
-  LOG(INFO) << "Kartik: Base HTML size: " << html.length() << " bytes";
+  LOG(INFO) << " Base HTML size: " << html.length() << " bytes";
   
   // Process remaining parts
   for (size_t i = 1; i < parts.size(); i++) {
@@ -629,7 +629,7 @@ std::string WootzMHTMLToHTMLConverter::BuildHTML(
         }
       }
       
-      // LOG(INFO) << "Kartik: Inlined CSS part " << i;
+      // LOG(INFO) << " Inlined CSS part " << i;
       
     } else if (part.content_type.find("image/") != std::string::npos) {
       // Convert images to data URIs
@@ -642,7 +642,7 @@ std::string WootzMHTMLToHTMLConverter::BuildHTML(
         // Replace src="URL" with src="data:..."
         ReplaceImageURLsWithQueryVariants(html, part.content_location, data_uri);
         // base::ReplaceSubstringsAfterOffset(&html, 0, part.content_location, data_uri);
-        // LOG(INFO) << "Kartik: Replaced image URL: " << part.content_location;
+        // LOG(INFO) << " Replaced image URL: " << part.content_location;
       }
       
       if (!part.content_id.empty()) {
@@ -654,18 +654,18 @@ std::string WootzMHTMLToHTMLConverter::BuildHTML(
         
         std::string cid_ref = "cid:" + cid;
         base::ReplaceSubstringsAfterOffset(&html, 0, cid_ref, data_uri);
-        // LOG(INFO) << "Kartik: Replaced image CID: " << cid;
+        // LOG(INFO) << " Replaced image CID: " << cid;
       }
     }
   }
   
-  LOG(INFO) << "Kartik: Final HTML size: " << html.length() << " bytes";
+  LOG(INFO) << " Final HTML size: " << html.length() << " bytes";
   
   // Add scroll fixes and viewport for better mobile experience
   AddScrollFixCSS(html);
   AddViewportMetaTag(html);
   
-  LOG(INFO) << "Kartik: Individual page saved with scroll fixes and viewport applied";
+  LOG(INFO) << " Individual page saved with scroll fixes and viewport applied";
   
   return html;
 }
@@ -705,7 +705,7 @@ void WootzMHTMLToHTMLConverter::AddScrollFixCSS(std::string& html) {
   size_t head_end = html.find("</head>");
   if (head_end != std::string::npos) {
     html.insert(head_end, scroll_fix_css);
-    LOG(INFO) << "Kartik: Added scroll-fix CSS before </head>";
+    LOG(INFO) << " Added scroll-fix CSS before </head>";
   } else {
     // If no </head>, insert after <html> tag
     size_t html_tag = html.find("<html");
@@ -713,7 +713,7 @@ void WootzMHTMLToHTMLConverter::AddScrollFixCSS(std::string& html) {
       size_t insert_pos = html.find('>', html_tag);
       if (insert_pos != std::string::npos) {
         html.insert(insert_pos + 1, "\n<head>" + scroll_fix_css + "</head>\n");
-        LOG(INFO) << "Kartik: Created <head> and added scroll-fix CSS";
+        LOG(INFO) << " Created <head> and added scroll-fix CSS";
       }
     }
   }
@@ -723,7 +723,7 @@ void WootzMHTMLToHTMLConverter::AddScrollFixCSS(std::string& html) {
 void WootzMHTMLToHTMLConverter::AddViewportMetaTag(std::string& html) {
   // Check if viewport meta tag already exists
   if (html.find("name=\"viewport\"") != std::string::npos) {
-    LOG(INFO) << "Kartik: Viewport meta tag already exists, skipping";
+    LOG(INFO) << " Viewport meta tag already exists, skipping";
     return;
   }
   
@@ -733,7 +733,7 @@ void WootzMHTMLToHTMLConverter::AddViewportMetaTag(std::string& html) {
   size_t head_start = html.find("<head>");
   if (head_start != std::string::npos) {
     html.insert(head_start + 6, "\n" + viewport_meta);
-    LOG(INFO) << "Kartik: Added viewport meta tag";
+    LOG(INFO) << " Added viewport meta tag";
   } else {
     // Try to add after <html> if no <head>
     size_t html_tag = html.find("<html");
@@ -741,7 +741,7 @@ void WootzMHTMLToHTMLConverter::AddViewportMetaTag(std::string& html) {
       size_t insert_pos = html.find('>', html_tag);
       if (insert_pos != std::string::npos) {
         html.insert(insert_pos + 1, "\n<head>\n" + viewport_meta + "</head>\n");
-        LOG(INFO) << "Kartik: Created <head> and added viewport meta tag";
+        LOG(INFO) << " Created <head> and added viewport meta tag";
       }
     }
   }

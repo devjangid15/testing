@@ -38,7 +38,7 @@ WootzOfflinePageThrottle::~WootzOfflinePageThrottle() = default;
 content::NavigationThrottle::ThrottleCheckResult
 WootzOfflinePageThrottle::WillStartRequest() {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-  LOG(INFO) << "Kartik: WootzOfflinePageThrottle::WillStartRequest for "
+  LOG(INFO) << " WootzOfflinePageThrottle::WillStartRequest for "
             << navigation_handle()->GetURL().spec();
   return CheckForOfflinePage();
 }
@@ -46,7 +46,7 @@ WootzOfflinePageThrottle::WillStartRequest() {
 content::NavigationThrottle::ThrottleCheckResult
 WootzOfflinePageThrottle::WillRedirectRequest() {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-  LOG(INFO) << "Kartik: WootzOfflinePageThrottle::WillRedirectRequest for "
+  LOG(INFO) << " WootzOfflinePageThrottle::WillRedirectRequest for "
             << navigation_handle()->GetURL().spec();
   return CheckForOfflinePage();
 }
@@ -65,21 +65,21 @@ WootzOfflinePageThrottle::CheckForOfflinePage() {
   Profile* profile = Profile::FromBrowserContext(
       navigation_handle()->GetWebContents()->GetBrowserContext());
   
-  if (!profile->GetPrefs()->GetBoolean(
-          wootz_offline_pages::prefs::kAutoOpenOfflinePages)) {
-    LOG(INFO) << "Kartik: Auto-open offline pages disabled, proceeding with online navigation";
-    return content::NavigationThrottle::PROCEED;
-  }
+  // if (!profile->GetPrefs()->GetBoolean(
+  //         wootz_offline_pages::prefs::kAutoOpenOfflinePages)) {
+  //   LOG(INFO) << " Auto-open offline pages disabled, proceeding with online navigation";
+  //   return content::NavigationThrottle::PROCEED;
+  // }
   
   WootzOfflinePageService* service =
       WootzOfflinePageServiceFactory::GetForProfile(profile);
 
   base::FilePath mhtml_path;
   if (service->GetOfflinePagePath(url, &mhtml_path)) {
-    LOG(INFO) << "Kartik: Found offline page at " << mhtml_path.value();
+    LOG(INFO) << " Found offline page at " << mhtml_path.value();
     
     if (!base::PathExists(mhtml_path)) {
-      LOG(ERROR) << "Kartik: Offline page file does not exist";
+      LOG(ERROR) << " Offline page file does not exist";
       return content::NavigationThrottle::PROCEED;
     }
     
@@ -87,7 +87,7 @@ WootzOfflinePageThrottle::CheckForOfflinePage() {
                               mhtml_path.value();
     GURL content_url(content_uri);
     
-    LOG(INFO) << "Kartik: Loading offline page via: " << content_url.spec();
+    LOG(INFO) << " Loading offline page via: " << content_url.spec();
     
     content::NavigationController::LoadURLParams params(content_url);
     params.transition_type = ui::PAGE_TRANSITION_CLIENT_REDIRECT;
@@ -102,7 +102,7 @@ WootzOfflinePageThrottle::CheckForOfflinePage() {
   
   fallback_page_path = service->Get404PagePath();
   page_type = "404";
-  LOG(INFO) << "Kartik: No offline page for " << url.spec() 
+  LOG(INFO) << " No offline page for " << url.spec() 
             << " - loading 404 page";
   
   if (!fallback_page_path.empty() && base::PathExists(fallback_page_path)) {
@@ -110,7 +110,7 @@ WootzOfflinePageThrottle::CheckForOfflinePage() {
                               fallback_page_path.value();
     GURL content_url(content_uri);
     
-    LOG(INFO) << "Kartik: Loading " << page_type << " page: " << content_url.spec();
+    LOG(INFO) << " Loading " << page_type << " page: " << content_url.spec();
     
     content::NavigationController::LoadURLParams params(content_url);
     params.transition_type = ui::PAGE_TRANSITION_CLIENT_REDIRECT;
@@ -121,7 +121,7 @@ WootzOfflinePageThrottle::CheckForOfflinePage() {
   }
   
   // No fallback page available - proceed with online navigation
-  LOG(INFO) << "Kartik: No " << page_type << " page available, proceeding with online navigation";
+  LOG(INFO) << " No " << page_type << " page available, proceeding with online navigation";
   return content::NavigationThrottle::PROCEED;
 }
 

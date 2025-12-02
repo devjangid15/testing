@@ -18,7 +18,7 @@ import java.io.IOException;
  * HTML files are converted from MHTML to enable full JavaScript functionality.
  */
 public class WootzOfflinePageContentProvider extends ContentProvider {
-    private static final String TAG = "Kartik: WootzOfflinePageContentProvider";
+    private static final String TAG = "WootzOfflinePageContentProvider";
     private static final String HTML_MIME_TYPE = "text/html";
 
     @Override

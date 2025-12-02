@@ -38,7 +38,7 @@ void WootzOfflinePageSaver::DidFinishNavigation(
   
   // Log redirect chain for debugging
   if (last_redirect_chain_.size() > 1) {
-    LOG(INFO) << "Kartik: Redirect chain detected with " << last_redirect_chain_.size() << " URLs:";
+    LOG(INFO) << " Redirect chain detected with " << last_redirect_chain_.size() << " URLs:";
     for (size_t i = 0; i < last_redirect_chain_.size(); i++) {
       LOG(INFO) << "  [" << i << "] " << last_redirect_chain_[i].spec();
     }
@@ -47,7 +47,7 @@ void WootzOfflinePageSaver::DidFinishNavigation(
   // Reset save state for new navigation
   save_in_progress_ = false;
   
-  LOG(INFO) << "Kartik: WootzOfflinePageSaver::DidFinishNavigation for "
+  LOG(INFO) << " WootzOfflinePageSaver::DidFinishNavigation for "
             << navigation_handle->GetURL().spec() 
             << " - waiting for page to fully load";
 }
@@ -61,7 +61,7 @@ void WootzOfflinePageSaver::DidStopLoading() {
 }
 
 void WootzOfflinePageSaver::DocumentOnLoadCompletedInPrimaryMainFrame() {
-  LOG(INFO) << "Kartik: DocumentOnLoadCompletedInPrimaryMainFrame - onload event fired";
+  LOG(INFO) << " DocumentOnLoadCompletedInPrimaryMainFrame - onload event fired";
   
   // Also schedule a delayed save here as an additional trigger point
   // This fires when the page's onload event completes
@@ -81,12 +81,12 @@ void WootzOfflinePageSaver::ScheduleDelayedSave() {
   Profile* profile = Profile::FromBrowserContext(web_contents()->GetBrowserContext());
   if (!profile->GetPrefs()->GetBoolean(
           wootz_offline_pages::prefs::kOfflineBrowsingEnabled)) {
-    LOG(INFO) << "Kartik: Offline browsing disabled, skipping save for " << url.spec();
+    LOG(INFO) << " Offline browsing disabled, skipping save for " << url.spec();
     last_redirect_chain_.clear();
     return;
   }
 
-  LOG(INFO) << "Kartik: Scheduling delayed save for " << url.spec()
+  LOG(INFO) << " Scheduling delayed save for " << url.spec()
             << " in 2 seconds to allow dynamic content to load";
   
   // Schedule save after 2 seconds to allow JavaScript/dynamic content to load
@@ -108,18 +108,18 @@ void WootzOfflinePageSaver::PerformDelayedSave() {
 
   // Prevent concurrent save operations
   if (save_in_progress_) {
-    LOG(WARNING) << "Kartik: Save already in progress for this WebContents, skipping";
+    LOG(WARNING) << " Save already in progress for this WebContents, skipping";
     return;
   }
   
   // Prevent saving the same URL multiple times (unless it's a periodic update)
   if (url == last_saved_url_ && periodic_update_count_ == 0) {
-    LOG(INFO) << "Kartik: URL already saved: " << url.spec() << ", skipping duplicate save";
+    LOG(INFO) << " URL already saved: " << url.spec() << ", skipping duplicate save";
     last_redirect_chain_.clear();
     return;
   }
 
-  LOG(INFO) << "Kartik: Performing delayed save for " << url.spec();
+  LOG(INFO) << " Performing delayed save for " << url.spec();
   
   // Mark save as in progress
   save_in_progress_ = false;  // Reset for the actual save
@@ -140,7 +140,7 @@ void WootzOfflinePageSaver::SchedulePeriodicUpdate() {
   periodic_update_count_ = 0;
   
   GURL url = web_contents()->GetLastCommittedURL();
-  LOG(INFO) << "Kartik: Scheduling periodic updates for " << url.spec()
+  LOG(INFO) << " Scheduling periodic updates for " << url.spec()
             << " every 2 seconds (max 3 updates)";
   
   // Schedule periodic updates every 2 seconds
@@ -156,7 +156,7 @@ void WootzOfflinePageSaver::PerformPeriodicUpdate() {
   
   // Stop after 3 periodic updates (6 seconds total)
   if (periodic_update_count_ > 3) {
-    LOG(INFO) << "Kartik: Maximum periodic updates reached, stopping";
+    LOG(INFO) << " Maximum periodic updates reached, stopping";
     periodic_update_timer_.Stop();
     return;
   }
@@ -171,12 +171,12 @@ void WootzOfflinePageSaver::PerformPeriodicUpdate() {
   Profile* profile = Profile::FromBrowserContext(web_contents()->GetBrowserContext());
   if (!profile->GetPrefs()->GetBoolean(
           wootz_offline_pages::prefs::kOfflineBrowsingEnabled)) {
-    LOG(INFO) << "Kartik: Offline browsing disabled, stopping periodic updates";
+    LOG(INFO) << " Offline browsing disabled, stopping periodic updates";
     periodic_update_timer_.Stop();
     return;
   }
   
-  LOG(INFO) << "Kartik: Performing periodic update #" << periodic_update_count_
+  LOG(INFO) << " Performing periodic update #" << periodic_update_count_
             << " for " << url.spec();
   
   // Create a single-element redirect chain for the update

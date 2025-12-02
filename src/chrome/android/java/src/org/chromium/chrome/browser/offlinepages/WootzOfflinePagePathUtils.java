@@ -22,7 +22,7 @@ import java.util.Locale;
  */
 @JNINamespace("wootz_offline_pages")
 public class WootzOfflinePagePathUtils {
-    private static final String TAG = "Kartik: WootzOfflinePagePathUtils";
+    private static final String TAG = " WootzOfflinePagePathUtils";
     private static final String OFFLINE_PAGES_DIR = "WootzOfflinePages";
     private static final String OFFLINE_404_FILENAME = "wootz_offline_404_page.html";
     private static final String OFFLINE_NO_RESULT_FILENAME = "wootz_offline_no_result_found.html";

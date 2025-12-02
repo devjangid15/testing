@@ -45,7 +45,7 @@ void WootzOfflinePageService::SavePage(
   if (!url.is_valid() || !url.SchemeIsHTTPOrHTTPS())
     return;
 
-  LOG(INFO) << "Kartik: WootzOfflinePageService::SavePage for " << url.spec();
+  LOG(INFO) << " WootzOfflinePageService::SavePage for " << url.spec();
   
   // Generate temporary MHTML path (will be converted to HTML)
   base::FilePath html_path = URLToFilePath(url);  // This returns .html path
@@ -54,17 +54,17 @@ void WootzOfflinePageService::SavePage(
   // Verify storage directory exists and is writable
   base::FilePath storage_dir = html_path.DirName();
   if (!base::DirectoryExists(storage_dir)) {
-    LOG(ERROR) << "Kartik: Storage directory does not exist: " << storage_dir.value();
+    LOG(ERROR) << " Storage directory does not exist: " << storage_dir.value();
     return;
   }
   
   // Check if we have write permissions
   if (!base::PathIsWritable(storage_dir)) {
-    LOG(ERROR) << "Kartik: Storage directory is not writable: " << storage_dir.value();
+    LOG(ERROR) << " Storage directory is not writable: " << storage_dir.value();
     return;
   }
   
-  LOG(INFO) << "Kartik: Starting MHTML generation to: " << mhtml_temp_path.value();
+  LOG(INFO) << " Starting MHTML generation to: " << mhtml_temp_path.value();
   
   content::MHTMLGenerationParams params(mhtml_temp_path);
   // Set cache control to use cached resources (faster, more reliable)
@@ -82,7 +82,7 @@ void WootzOfflinePageService::OnMHTMLGenerated(
     const base::FilePath& file_path,
     int64_t size) {
   if (size <= 0) {
-    LOG(ERROR) << "Kartik: MHTML generation failed for "
+    LOG(ERROR) << " MHTML generation failed for "
                << redirect_chain.back().spec()
                << " - size: " << size 
                << " (this usually means the renderer process crashed or timed out)";
@@ -91,16 +91,16 @@ void WootzOfflinePageService::OnMHTMLGenerated(
     if (base::PathExists(file_path)) {
       int64_t actual_size = 0;
       if (base::GetFileSize(file_path, &actual_size)) {
-        LOG(ERROR) << "Kartik: Partial file exists with size: " << actual_size << " bytes - deleting it";
+        LOG(ERROR) << " Partial file exists with size: " << actual_size << " bytes - deleting it";
       }
       base::DeleteFile(file_path);
     } else {
-      LOG(ERROR) << "Kartik: Output file was not created at all: " << file_path.value();
+      LOG(ERROR) << " Output file was not created at all: " << file_path.value();
     }
     return;
   }
   
-  LOG(INFO) << "Kartik: MHTML generated successfully for " 
+  LOG(INFO) << " MHTML generated successfully for " 
             << redirect_chain.back().spec()
             << " - file: " << file_path.value()
             << " - size: " << size << " bytes";
@@ -109,31 +109,31 @@ void WootzOfflinePageService::OnMHTMLGenerated(
   // file_path is hash.tmp, so RemoveExtension gives hash, then add .html
   base::FilePath html_path = file_path.RemoveExtension().AddExtension(FILE_PATH_LITERAL("html"));
   
-  LOG(INFO) << "Kartik: Converting MHTML to HTML: " << file_path.value() 
+  LOG(INFO) << " Converting MHTML to HTML: " << file_path.value() 
             << " -> " << html_path.value();
   
   bool conversion_success = wootz_offline_pages::WootzMHTMLToHTMLConverter::Convert(
       file_path, html_path);
   
   if (conversion_success) {
-    LOG(INFO) << "Kartik: Successfully converted to HTML, deleting temporary MHTML file";
+    LOG(INFO) << " Successfully converted to HTML, deleting temporary MHTML file";
     
     // Delete the temporary MHTML file - we only keep the HTML
     if (!base::DeleteFile(file_path)) {
-      LOG(WARNING) << "Kartik: Failed to delete temporary MHTML file: " << file_path.value();
+      LOG(WARNING) << " Failed to delete temporary MHTML file: " << file_path.value();
     }
     
     // Get the actual file size after conversion
     int64_t html_size = 0;
     base::GetFileSize(html_path, &html_size);
     
-    LOG(INFO) << "Kartik: Offline page saved as HTML: " << html_path.value()
+    LOG(INFO) << " Offline page saved as HTML: " << html_path.value()
               << " (size: " << html_size << " bytes)";
     
     // Update unified session manifest with this page and its redirect chain
     UpdateSessionManifest(html_path, redirect_chain, html_size);
   } else {
-    LOG(ERROR) << "Kartik: Failed to convert MHTML to HTML, keeping MHTML file as fallback";
+    LOG(ERROR) << " Failed to convert MHTML to HTML, keeping MHTML file as fallback";
     // Keep the MHTML file if conversion fails
   }
 }
@@ -145,20 +145,20 @@ bool WootzOfflinePageService::GetOfflinePagePath(const GURL& url,
   
   // First, check if the file exists at the direct path
   if (base::PathExists(*path)) {
-    LOG(INFO) << "Kartik: Found offline page at direct path: " << path->value();
+    LOG(INFO) << " Found offline page at direct path: " << path->value();
     return true;
   }
   
   // Second, search session manifest for URL mappings (handles redirects efficiently)
-  LOG(INFO) << "Kartik: File not found at direct path, checking session manifest...";
+  LOG(INFO) << " File not found at direct path, checking session manifest...";
   if (FindPagePathFromSessionManifest(url, path)) {
-    LOG(INFO) << "Kartik: Found page via session manifest: " << path->value();
+    LOG(INFO) << " Found page via session manifest: " << path->value();
     return true;
   }
   
   // If not found in the main directory, search subdirectories
   // This handles cases where users copy exported directories back
-  LOG(INFO) << "Kartik: Not found in manifests, searching subdirectories...";
+  LOG(INFO) << " Not found in manifests, searching subdirectories...";
   
   // Extract just the filename from the full path
   std::string filename = path->BaseName().AsUTF8Unsafe();
@@ -174,11 +174,11 @@ bool WootzOfflinePageService::GetOfflinePagePath(const GURL& url,
   if (!j_found_path.is_null()) {
     std::string found_path = base::android::ConvertJavaStringToUTF8(env, j_found_path);
     *path = base::FilePath(found_path);
-    LOG(INFO) << "Kartik: Found offline page in subdirectory: " << found_path;
+    LOG(INFO) << " Found offline page in subdirectory: " << found_path;
     return true;
   }
   
-  LOG(INFO) << "Kartik: Offline page not found anywhere";
+  LOG(INFO) << " Offline page not found anywhere";
   return false;
 }
 
@@ -187,7 +187,7 @@ bool WootzOfflinePageService::ClearAllPages() {
   base::FilePath storage_dir = GetStorageDir();
   
   if (!base::DirectoryExists(storage_dir)) {
-    LOG(INFO) << "Kartik: Storage directory does not exist, nothing to clear";
+    LOG(INFO) << " Storage directory does not exist, nothing to clear";
     return true;
   }
   
@@ -195,12 +195,12 @@ bool WootzOfflinePageService::ClearAllPages() {
   bool success = base::DeletePathRecursively(storage_dir);
   
   if (success) {
-    LOG(INFO) << "Kartik: Successfully cleared all offline pages from " 
+    LOG(INFO) << " Successfully cleared all offline pages from " 
               << storage_dir.value();
     // Recreate the directory for future use
     base::CreateDirectory(storage_dir);
   } else {
-    LOG(ERROR) << "Kartik: Failed to clear offline pages from " 
+    LOG(ERROR) << " Failed to clear offline pages from " 
                << storage_dir.value();
   }
   
@@ -214,7 +214,7 @@ base::FilePath WootzOfflinePageService::GetStorageDir() {
       wootz_offline_pages::Java_WootzOfflinePagePathUtils_getOfflinePageStoragePath(env);
   
   if (j_path.is_null()) {
-    LOG(ERROR) << "Kartik: Failed to get external storage path from Java, "
+    LOG(ERROR) << " Failed to get external storage path from Java, "
                << "falling back to internal storage";
     // Fallback to internal storage if external is unavailable
     base::FilePath path;
@@ -231,12 +231,12 @@ base::FilePath WootzOfflinePageService::GetStorageDir() {
   // Ensure directory exists
   if (!base::DirectoryExists(path)) {
     if (!base::CreateDirectory(path)) {
-      LOG(ERROR) << "Kartik: Failed to create external storage directory: " 
+      LOG(ERROR) << " Failed to create external storage directory: " 
                  << path.value();
     }
   }
   
-  LOG(INFO) << "Kartik: Using external storage for offline pages: " << path.value();
+  LOG(INFO) << " Using external storage for offline pages: " << path.value();
   return path;
 }
 
@@ -263,7 +263,7 @@ GURL WootzOfflinePageService::CanonicalizeUrlForOfflinePage(const GURL& url) {
                      query.find("keywords=") != std::string::npos); 
   }
   
-  LOG(INFO) << "Kartik: [URL CANONICALIZATION] " << url.spec() 
+  LOG(INFO) << " [URL CANONICALIZATION] " << url.spec() 
             << " -> is_search_page: " << (is_search_page ? "YES" : "NO");
   
   GURL::Replacements replacements;
@@ -300,7 +300,7 @@ base::FilePath WootzOfflinePageService::URLToFilePath(const GURL& url) {
   // Changed from .mhtml to .html since we now convert and save as HTML
   std::string filename = "wootz_offline_" + hex_hash + ".html";
   
-  LOG(INFO) << "Kartik: URL canonicalization: " << url.spec() 
+  LOG(INFO) << " URL canonicalization: " << url.spec() 
             << " -> " << canonical.spec() << " -> " << filename;
   
   return GetStorageDir().Append(base::FilePath::FromUTF8Unsafe(filename));
@@ -312,7 +312,7 @@ base::FilePath WootzOfflinePageService::Get404PagePath() {
       wootz_offline_pages::Java_WootzOfflinePagePathUtils_get404PagePath(env);
   
   if (j_path.is_null()) {
-    LOG(ERROR) << "Kartik: Failed to get 404 page path from Java";
+    LOG(ERROR) << " Failed to get 404 page path from Java";
     return base::FilePath();
   }
   
@@ -330,11 +330,11 @@ void WootzOfflinePageService::EnsureOffline404PageExists() {
   
   // Check if 404 page already exists
   if (Does404PageExist()) {
-    LOG(INFO) << "Kartik: 404 page already exists, skipping creation";
+    LOG(INFO) << " 404 page already exists, skipping creation";
     return;
   }
   
-  LOG(INFO) << "Kartik: Creating offline 404 page";
+  LOG(INFO) << " Creating offline 404 page";
   
   // Generate HTML content for the 404 page (no longer using MHTML)
   std::string html_content = 
@@ -409,9 +409,9 @@ void WootzOfflinePageService::EnsureOffline404PageExists() {
       env, j_content);
   
   if (success) {
-    LOG(INFO) << "Kartik: Successfully created offline 404 page as HTML";
+    LOG(INFO) << " Successfully created offline 404 page as HTML";
   } else {
-    LOG(ERROR) << "Kartik: Failed to create offline 404 page";
+    LOG(ERROR) << " Failed to create offline 404 page";
   }
 }
 
@@ -421,7 +421,7 @@ base::FilePath WootzOfflinePageService::GetNoResultFoundPagePath() {
       wootz_offline_pages::Java_WootzOfflinePagePathUtils_getNoResultFoundPagePath(env);
   
   if (j_path.is_null()) {
-    LOG(ERROR) << "Kartik: Failed to get no result found page path from Java";
+    LOG(ERROR) << " Failed to get no result found page path from Java";
     return base::FilePath();
   }
   
@@ -472,7 +472,7 @@ base::Value::Dict WootzOfflinePageService::LoadSingleManifest(
   // Read manifest file
   std::string manifest_content;
   if (!base::ReadFileToString(manifest_path, &manifest_content)) {
-    LOG(WARNING) << "Kartik: [MANIFEST] Failed to read: " << manifest_path.BaseName().value()
+    LOG(WARNING) << " [MANIFEST] Failed to read: " << manifest_path.BaseName().value()
                  << " (skipping, not deleting)";
     return base::Value::Dict();
   }
@@ -480,12 +480,12 @@ base::Value::Dict WootzOfflinePageService::LoadSingleManifest(
   // Parse JSON
   auto parsed = base::JSONReader::Read(manifest_content);
   if (!parsed || !parsed->is_dict()) {
-    LOG(WARNING) << "Kartik: [MANIFEST] Invalid JSON in: " << manifest_path.BaseName().value()
+    LOG(WARNING) << " [MANIFEST] Invalid JSON in: " << manifest_path.BaseName().value()
                  << " (skipping, not deleting - may be manually editable)";
     return base::Value::Dict();
   }
   
-  LOG(INFO) << "Kartik: [MANIFEST] Successfully loaded: " << manifest_path.BaseName().value();
+  LOG(INFO) << " [MANIFEST] Successfully loaded: " << manifest_path.BaseName().value();
   return std::move(parsed->GetDict());
 }
 
@@ -497,7 +497,7 @@ std::vector<base::Value::Dict> WootzOfflinePageService::LoadAllSessionManifests(
   base::FilePath storage_dir = GetStorageDir();
   
   if (!base::DirectoryExists(storage_dir)) {
-    LOG(INFO) << "Kartik: [MANIFEST] Storage directory doesn't exist yet";
+    LOG(INFO) << " [MANIFEST] Storage directory doesn't exist yet";
     return all_manifests;
   }
   
@@ -526,7 +526,7 @@ std::vector<base::Value::Dict> WootzOfflinePageService::LoadAllSessionManifests(
     }
   }
   
-  LOG(INFO) << "Kartik: [MANIFEST] Found " << total_found << " manifest files: "
+  LOG(INFO) << " [MANIFEST] Found " << total_found << " manifest files: "
             << valid_count << " valid, " << invalid_count << " invalid (skipped)";
   
   return all_manifests;
@@ -558,7 +558,7 @@ base::FilePath WootzOfflinePageService::GetCurrentSessionManifestPath() {
   
   // Create a new timestamped manifest path
   current_session_manifest_path_ = GetNewSessionManifestPath();
-  LOG(INFO) << "Kartik: [MANIFEST] Created new session manifest: " 
+  LOG(INFO) << " [MANIFEST] Created new session manifest: " 
             << current_session_manifest_path_.BaseName().value();
   
   return current_session_manifest_path_;
@@ -574,17 +574,17 @@ bool WootzOfflinePageService::SaveSessionManifest(
   std::string json_string;
   if (!base::JSONWriter::WriteWithOptions(
           manifest, base::JSONWriter::OPTIONS_PRETTY_PRINT, &json_string)) {
-    LOG(ERROR) << "Kartik: [MANIFEST] Failed to serialize JSON";
+    LOG(ERROR) << " [MANIFEST] Failed to serialize JSON";
     return false;
   }
   
   // Write to file
   if (base::WriteFile(manifest_path, json_string)) {
-    LOG(INFO) << "Kartik: [MANIFEST] Saved: " << manifest_path.BaseName().value()
+    LOG(INFO) << " [MANIFEST] Saved: " << manifest_path.BaseName().value()
               << " (" << json_string.length() << " bytes)";
     return true;
   } else {
-    LOG(ERROR) << "Kartik: [MANIFEST] Failed to write file: " 
+    LOG(ERROR) << " [MANIFEST] Failed to write file: " 
                << manifest_path.value();
     return false;
   }
@@ -598,14 +598,14 @@ void WootzOfflinePageService::UpdateSessionManifest(
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   
   if (redirect_chain.empty()) {
-    LOG(WARNING) << "Kartik: [MANIFEST] Cannot update with empty redirect chain";
+    LOG(WARNING) << " [MANIFEST] Cannot update with empty redirect chain";
     return;
   }
   
-  LOG(INFO) << "Kartik: [MANIFEST UPDATE] Saving page: " << html_path.BaseName().value();
-  LOG(INFO) << "Kartik: [MANIFEST UPDATE] Redirect chain has " << redirect_chain.size() << " URLs:";
+  LOG(INFO) << " [MANIFEST UPDATE] Saving page: " << html_path.BaseName().value();
+  LOG(INFO) << " [MANIFEST UPDATE] Redirect chain has " << redirect_chain.size() << " URLs:";
   for (size_t i = 0; i < redirect_chain.size(); i++) {
-    LOG(INFO) << "Kartik: [MANIFEST UPDATE]   [" << i << "] " << redirect_chain[i].spec();
+    LOG(INFO) << " [MANIFEST UPDATE]   [" << i << "] " << redirect_chain[i].spec();
   }
   
   // Get current session's manifest path (timestamped, cached for this session)
@@ -614,7 +614,7 @@ void WootzOfflinePageService::UpdateSessionManifest(
   // Load existing manifest from this session (or create new one)
   base::Value::Dict manifest = LoadSingleManifest(manifest_path);
   if (manifest.empty()) {
-    LOG(INFO) << "Kartik: [MANIFEST] Creating new session manifest";
+    LOG(INFO) << " [MANIFEST] Creating new session manifest";
     manifest = CreateEmptyManifest();
   }
   
@@ -676,7 +676,7 @@ void WootzOfflinePageService::UpdateSessionManifest(
       url_mappings->Set(original_spec, html_filename);
       processed_urls.insert(original_spec);
       mapping_count++;
-      LOG(INFO) << "Kartik: URL mapping: " << original_spec << " -> " << html_filename;
+      LOG(INFO) << " URL mapping: " << original_spec << " -> " << html_filename;
     }
     
     // 2. Add canonical URL (normalized - without query params for non-search pages)
@@ -687,7 +687,7 @@ void WootzOfflinePageService::UpdateSessionManifest(
       processed_urls.insert(canonical_spec);
       mapping_count++;
       if (canonical_spec != original_spec) {
-        LOG(INFO) << "Kartik: URL mapping (canonical): " << canonical_spec << " -> " << html_filename;
+        LOG(INFO) << " URL mapping (canonical): " << canonical_spec << " -> " << html_filename;
       }
     }
     
@@ -700,7 +700,7 @@ void WootzOfflinePageService::UpdateSessionManifest(
         processed_urls.insert(variant_spec);
         mapping_count++;
         if (variant_spec != canonical_spec && variant_spec != original_spec) {
-          LOG(INFO) << "Kartik: URL mapping (subdomain variant): " << variant_spec << " -> " << html_filename;
+          LOG(INFO) << " URL mapping (subdomain variant): " << variant_spec << " -> " << html_filename;
         }
       }
     }
@@ -711,7 +711,7 @@ void WootzOfflinePageService::UpdateSessionManifest(
   
   // Save updated manifest to current session's manifest file
   if (SaveSessionManifest(manifest, manifest_path)) {
-    LOG(INFO) << "Kartik: [MANIFEST] Updated with " << mapping_count 
+    LOG(INFO) << " [MANIFEST] Updated with " << mapping_count 
               << " URL mappings for " << html_filename;
   }
 }
@@ -730,7 +730,7 @@ bool WootzOfflinePageService::FindPagePathFromSessionManifest(const GURL& url,
   std::vector<base::Value::Dict> all_manifests = LoadAllSessionManifests();
   
   if (all_manifests.empty()) {
-    LOG(INFO) << "Kartik: [MANIFEST LOOKUP] No valid manifests found";
+    LOG(INFO) << " [MANIFEST LOOKUP] No valid manifests found";
     return false;
   }
   
@@ -739,10 +739,10 @@ bool WootzOfflinePageService::FindPagePathFromSessionManifest(const GURL& url,
   GURL canonical_url = CanonicalizeUrlForOfflinePage(url);
   std::string canonical_url_spec = canonical_url.spec();
   
-  LOG(INFO) << "Kartik: [MANIFEST LOOKUP] Searching " << all_manifests.size() 
+  LOG(INFO) << " [MANIFEST LOOKUP] Searching " << all_manifests.size() 
             << " manifest(s) for: " << original_url_spec;
   if (original_url_spec != canonical_url_spec) {
-    LOG(INFO) << "Kartik: [MANIFEST LOOKUP] Also trying canonical: " << canonical_url_spec;
+    LOG(INFO) << " [MANIFEST LOOKUP] Also trying canonical: " << canonical_url_spec;
   }
   
   // Prepare subdomain variants for comprehensive search
@@ -780,18 +780,18 @@ bool WootzOfflinePageService::FindPagePathFromSessionManifest(const GURL& url,
         if (base::PathExists(*path)) {
           std::string match_desc = (url_variant == original_url_spec) ? "original" :
                                    (url_variant == canonical_url_spec) ? "canonical" : "subdomain";
-          LOG(INFO) << "Kartik: [MANIFEST LOOKUP] ✓ Found in manifest #" << manifest_num 
+          LOG(INFO) << " [MANIFEST LOOKUP] ✓ Found in manifest #" << manifest_num 
                     << " (" << match_desc << " match): " << *html_filename;
           return true;
         } else {
-          LOG(WARNING) << "Kartik: [MANIFEST LOOKUP] Manifest #" << manifest_num 
+          LOG(WARNING) << " [MANIFEST LOOKUP] Manifest #" << manifest_num 
                        << " points to non-existent file: " << *html_filename;
         }
       }
     }
   }
   
-  LOG(INFO) << "Kartik: [MANIFEST LOOKUP] ✗ URL not found in any of " 
+  LOG(INFO) << " [MANIFEST LOOKUP] ✗ URL not found in any of " 
             << all_manifests.size() << " manifest(s)";
   return false;
 }
