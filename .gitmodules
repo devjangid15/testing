@@ -1,0 +1,3 @@
+[submodule "android_world_dev"]
+	path = android_world_dev
+	url = https://github.com/devjangid15/android_world.git
