@@ -77,7 +77,6 @@ WootzOfflinePageThrottle::CheckForOfflinePage() {
   base::FilePath mhtml_path;
   if (service->GetOfflinePagePath(url, &mhtml_path)) {
     LOG(INFO) << " Found offline page at " << mhtml_path.value();
-    
     if (!base::PathExists(mhtml_path)) {
       LOG(ERROR) << " Offline page file does not exist";
       return content::NavigationThrottle::PROCEED;

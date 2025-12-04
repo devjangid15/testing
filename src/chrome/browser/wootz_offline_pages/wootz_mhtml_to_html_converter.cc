@@ -137,7 +137,7 @@ std::vector<MHTMLPart> WootzMHTMLToHTMLConverter::ParseMHTML(
       break;  // End of MHTML
     }
     
-    // Skip newlines after boundary
+    // Skip newlines after boundary (handle both \r\n and \n)
     while (pos < mhtml_content.length() &&
            (mhtml_content[pos] == '\r' || mhtml_content[pos] == '\n')) {
       pos++;
@@ -150,18 +150,42 @@ std::vector<MHTMLPart> WootzMHTMLToHTMLConverter::ParseMHTML(
     
     std::string part_content = mhtml_content.substr(pos, next_boundary - pos);
     
-    // Split headers and body (separated by double newline)
-    size_t body_start = part_content.find("\r\n\r\n");
-    if (body_start == std::string::npos)
+    // Try multiple header/body separator patterns
+    size_t body_start = std::string::npos;
+    
+    // Try \r\n\r\n first (most common)
+    body_start = part_content.find("\r\n\r\n");
+    if (body_start == std::string::npos) {
+      // Try \n\n
       body_start = part_content.find("\n\n");
+    }
+    if (body_start == std::string::npos) {
+      // Try \r\r (rare but possible)
+      body_start = part_content.find("\r\r");
+    }
     
     if (body_start == std::string::npos) {
+      LOG(WARNING) << " Failed to find header/body separator, skipping part";
       pos = next_boundary;
       continue;
     }
     
     std::string headers = part_content.substr(0, body_start);
-    std::string body = part_content.substr(body_start + 4);  // Skip \r\n\r\n
+    
+    // Calculate body start position based on separator type
+    size_t body_offset = 4;  // Default for \r\n\r\n
+    if (part_content.substr(body_start, 2) == "\n\n") {
+      body_offset = 2;
+    } else if (part_content.substr(body_start, 2) == "\r\r") {
+      body_offset = 2;
+    }
+    
+    std::string body = part_content.substr(body_start + body_offset);
+    
+    // Trim trailing whitespace from body
+    while (!body.empty() && (body.back() == '\r' || body.back() == '\n' || body.back() == ' ')) {
+      body.pop_back();
+    }
     
     // Parse headers
     MHTMLPart part;
@@ -169,6 +193,13 @@ std::vector<MHTMLPart> WootzMHTMLToHTMLConverter::ParseMHTML(
     part.content_location = FindHeader(headers, "Content-Location");
     part.content_id = FindHeader(headers, "Content-ID");
     part.transfer_encoding = FindHeader(headers, "Content-Transfer-Encoding");
+    
+    // Skip parts without content type
+    if (part.content_type.empty()) {
+      LOG(WARNING) << " Skipping part without Content-Type";
+      pos = next_boundary;
+      continue;
+    }
     
     // Decode body based on transfer encoding
     if (part.transfer_encoding == "quoted-printable") {
@@ -179,11 +210,10 @@ std::vector<MHTMLPart> WootzMHTMLToHTMLConverter::ParseMHTML(
       part.data = body;
     }
     
-    if (!part.content_type.empty()) {
-      parts.push_back(part);
-      // LOG(INFO) << " Parsed part - Type: " << part.content_type
-      //           << ", Size: " << part.data.length() << " bytes";
-    }
+    parts.push_back(part);
+    LOG(INFO) << " Parsed part - Type: " << part.content_type
+              << ", Encoding: " << part.transfer_encoding
+              << ", Size: " << part.data.length() << " bytes";
     
     pos = next_boundary;
   }
@@ -569,13 +599,13 @@ void WootzMHTMLToHTMLConverter::ReplaceImageURLsWithQueryVariants(
 std::string WootzMHTMLToHTMLConverter::BuildHTML(
     const std::vector<MHTMLPart>& parts) {
   if (parts.empty()) {
-    LOG(ERROR) << " No parts to build HTML from";
+    LOG(ERROR) << " No MHTML parts to build HTML from";
     return "";
   }
   
   // First part should be HTML
   if (parts[0].content_type.find("text/html") == std::string::npos) {
-    LOG(ERROR) << " First part is not HTML: " << parts[0].content_type;
+    LOG(ERROR) << " First MHTML part is not HTML: " << parts[0].content_type;
     return "";
   }
   
@@ -586,75 +616,114 @@ std::string WootzMHTMLToHTMLConverter::BuildHTML(
   for (size_t i = 1; i < parts.size(); i++) {
     const MHTMLPart& part = parts[i];
     
+    LOG(INFO) << " Processing part " << i << " - Type: " << part.content_type
+              << ", Location: " << part.content_location
+              << ", Data size: " << part.data.length();
+    
     if (part.content_type.find("text/css") != std::string::npos) {
-      // Inline CSS
-      std::string style_tag = "<style>\n" + part.data + "\n</style>\n";
+      // Handle CSS - embed inline or replace link tags
+      LOG(INFO) << " Processing CSS part with location: " << part.content_location;
       
-      // Try to insert before </head>
-      size_t head_end = html.find("</head>");
-      if (head_end != std::string::npos) {
-        html.insert(head_end, style_tag);
-      } else {
-        // If no </head>, insert at the beginning after <html>
-        size_t html_start = html.find("<html");
-        if (html_start != std::string::npos) {
-          size_t insert_pos = html.find('>', html_start);
-          if (insert_pos != std::string::npos) {
-            html.insert(insert_pos + 1, "\n<head>\n" + style_tag + "</head>\n");
+      // Try to find and replace link tag for this CSS
+      bool replaced = false;
+      if (!part.content_location.empty()) {
+        // Try to find link tag with this href
+        std::string link_patterns[] = {
+          "href=\"" + part.content_location + "\"",
+          "href='" + part.content_location + "'",
+          "href=" + part.content_location
+        };
+        
+        for (const std::string& pattern : link_patterns) {
+          size_t pos = html.find(pattern);
+          if (pos != std::string::npos) {
+            // Find the start of the link tag
+            size_t link_start = html.rfind("<link", pos);
+            if (link_start != std::string::npos) {
+              // Find the end of the link tag
+              size_t link_end = html.find(">", pos);
+              if (link_end != std::string::npos) {
+                // Replace link tag with inline style
+                std::string style_tag = "<style>\n" + part.data + "\n</style>";
+                html.replace(link_start, link_end - link_start + 1, style_tag);
+                replaced = true;
+                LOG(INFO) << " Replaced link tag with inline CSS at position " << link_start;
+                break;
+              }
+            }
           }
         }
-      }
-      
-      // Replace cid: references
-      if (!part.content_id.empty()) {
-        std::string cid = part.content_id;
-        // Remove < and > if present
-        if (cid.front() == '<')
-          cid = cid.substr(1);
-        if (cid.back() == '>')
-          cid = cid.substr(0, cid.length() - 1);
         
-        // This CSS is now inline, so remove the link reference
-        std::string link_pattern = "href=\"cid:" + cid + "\"";
-        size_t link_pos = html.find(link_pattern);
-        if (link_pos != std::string::npos) {
-          // Find and remove the entire <link> tag
-          size_t link_start = html.rfind("<link", link_pos);
-          if (link_start != std::string::npos) {
-            size_t link_end = html.find(">", link_pos);
-            if (link_end != std::string::npos) {
-              html.erase(link_start, link_end - link_start + 1);
+        // Also try cid: references
+        if (!replaced && !part.content_id.empty()) {
+          std::string cid = part.content_id;
+          // Remove < and > if present
+          if (cid.front() == '<') cid = cid.substr(1);
+          if (cid.back() == '>') cid = cid.substr(0, cid.length() - 1);
+          
+          std::string cid_pattern = "href=\"cid:" + cid + "\"";
+          size_t pos = html.find(cid_pattern);
+          if (pos != std::string::npos) {
+            size_t link_start = html.rfind("<link", pos);
+            if (link_start != std::string::npos) {
+              size_t link_end = html.find(">", pos);
+              if (link_end != std::string::npos) {
+                std::string style_tag = "<style>\n" + part.data + "\n</style>";
+                html.replace(link_start, link_end - link_start + 1, style_tag);
+                replaced = true;
+                LOG(INFO) << " Replaced cid: link tag with inline CSS";
+              }
             }
           }
         }
       }
       
-      // LOG(INFO) << " Inlined CSS part " << i;
-      
-    } else if (part.content_type.find("image/") != std::string::npos) {
-      // Convert images to data URIs
-      // Images are already base64 encoded in MHTML
-      bool is_base64 = (part.transfer_encoding == "base64");
-      std::string data_uri = CreateDataURI(part.content_type, part.data, is_base64);
-      
-      // Replace references
-      if (!part.content_location.empty()) {
-        // Replace src="URL" with src="data:..."
-        ReplaceImageURLsWithQueryVariants(html, part.content_location, data_uri);
-        // base::ReplaceSubstringsAfterOffset(&html, 0, part.content_location, data_uri);
-        // LOG(INFO) << " Replaced image URL: " << part.content_location;
+      // If we couldn't replace a link tag, add it to head
+      if (!replaced) {
+        std::string style_tag = "<style>\n" + part.data + "\n</style>\n";
+        size_t head_end = html.find("</head>");
+        if (head_end != std::string::npos) {
+          html.insert(head_end, style_tag);
+          LOG(INFO) << " Inserted CSS into head (no matching link found)";
+        } else {
+          // No head tag, insert after opening html tag
+          size_t html_start = html.find("<html");
+          if (html_start != std::string::npos) {
+            size_t html_end = html.find(">", html_start);
+            if (html_end != std::string::npos) {
+              html.insert(html_end + 1, "\n<head>\n" + style_tag + "</head>\n");
+              LOG(INFO) << " Created head tag and inserted CSS";
+            }
+          }
+        }
       }
-      
-      if (!part.content_id.empty()) {
-        std::string cid = part.content_id;
-        if (cid.front() == '<')
-          cid = cid.substr(1);
-        if (cid.back() == '>')
-          cid = cid.substr(0, cid.length() - 1);
+    }
+    else if (part.content_type.find("image/") != std::string::npos ||
+             part.content_type.find("font/") != std::string::npos ||
+             part.content_type.find("application/font") != std::string::npos) {
+      // Handle images and fonts - create data URIs
+      if (!part.content_location.empty() || !part.content_id.empty()) {
+        std::string data_uri = CreateDataURI(part.content_type, part.data, false);
         
-        std::string cid_ref = "cid:" + cid;
-        base::ReplaceSubstringsAfterOffset(&html, 0, cid_ref, data_uri);
-        // LOG(INFO) << " Replaced image CID: " << cid;
+        // Replace by Content-Location
+        if (!part.content_location.empty()) {
+          ReplaceImageURLsWithQueryVariants(html, part.content_location, data_uri);
+        }
+        
+        // Replace by Content-ID
+        if (!part.content_id.empty()) {
+          std::string cid = part.content_id;
+          if (cid.front() == '<') cid = cid.substr(1);
+          if (cid.back() == '>') cid = cid.substr(0, cid.length() - 1);
+          
+          std::string cid_url = "cid:" + cid;
+          size_t pos = 0;
+          while ((pos = html.find(cid_url, pos)) != std::string::npos) {
+            html.replace(pos, cid_url.length(), data_uri);
+            pos += data_uri.length();
+            LOG(INFO) << " Replaced cid: reference with data URI";
+          }
+        }
       }
     }
   }

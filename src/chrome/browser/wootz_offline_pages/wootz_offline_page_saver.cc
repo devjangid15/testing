@@ -79,12 +79,12 @@ void WootzOfflinePageSaver::ScheduleDelayedSave() {
 
   // Check if offline browsing is enabled
   Profile* profile = Profile::FromBrowserContext(web_contents()->GetBrowserContext());
-  if (!profile->GetPrefs()->GetBoolean(
-          wootz_offline_pages::prefs::kOfflineBrowsingEnabled)) {
-    LOG(INFO) << " Offline browsing disabled, skipping save for " << url.spec();
-    last_redirect_chain_.clear();
-    return;
-  }
+  // if (!profile->GetPrefs()->GetBoolean(
+  //         wootz_offline_pages::prefs::kOfflineBrowsingEnabled)) {
+  //   LOG(INFO) << " Offline browsing disabled, skipping save for " << url.spec();
+  //   last_redirect_chain_.clear();
+  //   return;
+  // }
 
   LOG(INFO) << " Scheduling delayed save for " << url.spec()
             << " in 2 seconds to allow dynamic content to load";
